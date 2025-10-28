@@ -1,0 +1,957 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LemerBytes Restaurant Vending Machine</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* ✨ Modal Styles */
+.modal {
+  display: none; 
+  position: fixed; 
+  z-index: 10000; 
+  left: 0; top: 0; 
+  width: 100%; height: 100%;
+  background: rgba(0,0,0,0.6); 
+  justify-content: center; 
+  align-items: center;
+}
+
+.modal-content {
+  max-width: 350px;
+  padding: 20px;
+  border-radius: 14px;
+  text-align: center;
+  animation: popIn 0.3s ease;
+}
+
+.modal-buttons {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 15px;
+}
+
+@keyframes popIn {
+  0% { transform: scale(0.8); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+*{box-sizing:border-box;font-family:'Poppins',sans-serif;}
+body{margin:0;min-height:100vh;display:flex;justify-content:center;align-items:center;background:radial-gradient(circle at top left,#ff9a9e,#fad0c4,#fbc2eb);padding:40px;overflow:hidden;}
+#cursor{position:fixed;font-size:32px;pointer-events:none;transform:translate(-50%,-50%);z-index:9999;transition:transform 0.1s ease;}
+.particle{position:absolute;font-size:16px;pointer-events:none;opacity:0.8;animation:floatUp 0.8s forwards;}
+@keyframes floatUp{0%{opacity:1;transform:translateY(0) scale(1);}100%{opacity:0;transform:translateY(-20px) scale(0.5);}}
+.vending-app{width:100%; max-width:1100px; backdrop-filter:blur(18px); background:rgba(0,0,0,0.25); border:1px solid rgba(255,255,255,0.15); border-radius:16px; box-shadow:0 12px 40px rgba(0,0,0,0.25); overflow:hidden;}
+header{padding:24px; display:flex; align-items:center; gap:20px; background:rgba(0,0,0,0.35); border-bottom:1px solid rgba(255,255,255,0.1);}
+header h1{margin:0;font-size:28px;font-weight:700;color:#00ffd1;text-shadow:0 0 12px #00ffd1;}
+.display{margin-left:auto;text-align:right;}
+.balance{font-size:18px;font-weight:700;color:#00ffd1;text-shadow:0 0 10px #00ffd1;}
+.message{font-size:14px;color:#fff;opacity:0.9;}
+main{display:flex; gap:20px; padding:20px; flex-wrap:wrap;}
+.category-list,.products{flex:1; min-width:200px;}
+.category-list h3,.products h3{color:#fff;text-shadow:0 0 8px #00ffd1;margin-bottom:12px;text-align:center;}
+.products{display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:12px;} /* Adjusted for better layout */
+.product{background:rgba(255,255,255,0.08);backdrop-filter:blur(10px);padding:12px;border-radius:14px;text-align:center;transition:0.2s;cursor:pointer;border:1px solid rgba(255,255,255,0.1); color: #fff;} /* Added color for text */
+.product h4 { margin: 4px 0; font-size: 16px; } /* Style for product name */
+.product p { margin: 0; font-size: 14px; opacity: 0.8; } /* Style for price */
+.product:hover:not(.disabled){transform:scale(1.05); box-shadow:0 6px 20px rgba(0,255,255,0.5);border-color:#00ffd1;}
+.product.disabled{opacity: 0.5; cursor: not-allowed; border-color: #ff4444;}
+.product div{font-size:50px;margin-bottom:8px;}
+.controls{width:320px;display:flex;flex-direction:column;gap:14px;}
+.glass{background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.1);backdrop-filter:blur(12px);padding:14px;border-radius:14px; color: #fff;}
+.glass h3 { color:#00ffd1;text-shadow:0 0 8px #00ffd1;margin-top:0; }
+.money-buttons{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;}
+.money-buttons button{padding:8px 12px;border:none;border-radius:8px;background:#00ffd1;color:#000;font-weight:700;cursor:pointer;transition:0.2s;}
+.money-buttons button:hover{transform:translateY(-3px);box-shadow:0 4px 12px rgba(0,255,200,0.6);}
+.action{width:100%;margin-top:10px;padding:10px;border-radius:10px;font-weight:700;font-size:14px;border:none;cursor:pointer;transition:0.2s;}
+.action.buy{background:linear-gradient(to right,#00ffd1,#00b4d8);color:#000;}
+.action.return{background:linear-gradient(to right,#facc15,#f59e0b);color:#000;}
+.action.cancel{background:linear-gradient(to right,#ef4444,#b91c1c);color:#fff;}
+.action:hover:not([disabled]){transform:translateY(-3px);box-shadow:0 4px 12px rgba(255,255,255,0.3);}
+.action[disabled]{background:#6b7280;cursor:not-allowed;opacity:0.6;box-shadow:none;}
+.change pre,.inventory pre, #selectedInfo, #cartList{white-space:pre-wrap;font-family:inherit;font-size:14px;margin:0;opacity:0.9;min-height: 20px;}
+footer{padding:12px 20px;background:rgba(0,0,0,0.25);border-top:1px solid rgba(255,255,255,0.1);text-align:center;font-size:13px;opacity:0.8; color: #fff;}
+</style>
+</head>
+<body>
+
+<div id="cursor">✨</div>
+
+<div class="vending-app">
+<header>
+<h1>LemerBytes Vending Machine</h1>
+<div class="display">
+<div class="balance">Balance: <span id="balance">NT$0</span></div>
+<div class="message" id="message">Select a category 🍴</div>
+</div>
+</header>
+<!-- 🧾 Checkout Confirmation Modal -->
+<div id="checkoutModal" class="modal">
+  <div class="modal-content glass">
+    <h3>Confirm Purchase 🛒</h3>
+    <p id="checkoutSummary"></p>
+    <div class="modal-buttons">
+      <button id="confirmCheckoutBtn" class="action buy">✅ Confirm</button>
+      <button id="cancelCheckoutBtn" class="action cancel">❌ Cancel</button>
+    </div>
+  </div>
+</div>
+
+<style>
+/* Background & Body */
+body {
+  margin:0;
+  min-height:100vh;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  background: url('https://images.unsplash.com/photo-1556740738-b6a63e27c4df?auto=format&fit=crop&w=1350&q=80') no-repeat center center/cover;
+  font-family: 'Poppins', sans-serif;
+  padding:40px;
+  overflow:hidden;
+}
+
+/* Glass Effect for panels */
+.vending-app {
+  width:100%; 
+  max-width:1100px; 
+  backdrop-filter: blur(20px);
+  background: rgba(255,255,255,0.15);
+  border:1px solid rgba(255,255,255,0.1);
+  border-radius:20px;
+  box-shadow: 0 15px 40px rgba(0,0,0,0.4);
+  overflow:hidden;
+  animation: fadeIn 1s ease;
+}
+
+/* Header Neon Glow */
+header {
+  padding:24px;
+  display:flex;
+  align-items:center;
+  gap:20px;
+  background: rgba(0,0,0,0.3);
+  border-bottom: 1px solid rgba(255,255,255,0.1);
+}
+header h1 {
+  margin:0;
+  font-size:32px;
+  font-weight:700;
+  color:#fff;
+  text-shadow: 0 0 12px #ffecb3, 0 0 20px #ffb74d;
+}
+
+/* Display */
+.display {
+  margin-left:auto;
+  text-align:right;
+}
+.balance {
+  font-size:18px;
+  font-weight:700;
+  color:#fff;
+  text-shadow:0 0 6px #ffe082;
+}
+.message {
+  font-size:14px;
+  color:#fff;
+  opacity:0.9;
+  text-shadow:0 0 4px #000;
+}
+
+/* Main layout */
+main {
+  display:flex;
+  gap:20px;
+  padding:20px;
+  flex-wrap:wrap;
+}
+
+/* Category & Product Cards */
+.category-list, .products {
+  flex:1;
+  min-width:220px;
+}
+.category-list h3, .products h3 {
+  color:#fff;
+  text-shadow:0 0 8px #ffecb3;
+  margin-bottom:12px;
+  text-align:center;
+}
+.products {
+  display:grid;
+  grid-template-columns:repeat(auto-fit, minmax(160px, 1fr));
+  gap:16px;
+}
+
+/* Product Styles */
+.product {
+  background: rgba(255,255,255,0.08);
+  backdrop-filter: blur(12px);
+  padding:16px;
+  border-radius:16px;
+  text-align:center;
+  transition: transform 0.2s ease, box-shadow 0.3s ease;
+  cursor:pointer;
+  border:1px solid rgba(255,255,255,0.2);
+  color:#fff;
+}
+.product h4 { margin: 6px 0; font-size:16px; }
+.product p { margin:0; font-size:14px; opacity:0.8; }
+.product:hover:not(.disabled) {
+  transform: translateY(-5px) scale(1.05);
+  box-shadow: 0 10px 25px rgba(255, 235, 179,0.6);
+  border-color: #ffe082;
+}
+.product.disabled {
+  opacity:0.5;
+  cursor:not-allowed;
+  border-color:#ff4444;
+}
+.product div {
+  font-size:48px;
+  margin-bottom:10px;
+}
+
+/* Controls */
+.controls {
+  width:340px;
+  display:flex;
+  flex-direction:column;
+  gap:16px;
+}
+
+/* Glass panels */
+.glass {
+  background: rgba(255,255,255,0.08);
+  border:1px solid rgba(255,255,255,0.15);
+  backdrop-filter: blur(15px);
+  padding:16px;
+  border-radius:16px;
+  color:#fff;
+  box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+}
+.glass h3 { color:#fff; text-shadow:0 0 6px #ffecb3; margin-top:0; }
+
+/* Money Buttons */
+.money-buttons button {
+  padding:10px 14px;
+  border:none;
+  border-radius:10px;
+  background: linear-gradient(to bottom, #ffecb3, #ffc107);
+  color:#000;
+  font-weight:700;
+  cursor:pointer;
+  transition:0.3s;
+}
+.money-buttons button:hover {
+  transform:translateY(-3px);
+  box-shadow:0 6px 20px rgba(255,235,179,0.6);
+}
+
+/* Action Buttons */
+.action {
+  width:100%;
+  margin-top:10px;
+  padding:12px;
+  border-radius:12px;
+  font-weight:700;
+  font-size:15px;
+  border:none;
+  cursor:pointer;
+  transition:0.3s;
+}
+.action.buy { background: linear-gradient(45deg,#ffecb3,#ffc107); color:#000; }
+.action.return { background: linear-gradient(45deg,#ffb74d,#ff9800); color:#000; }
+.action.cancel { background: linear-gradient(45deg,#e57373,#f44336); color:#fff; }
+.action:hover:not([disabled]) {
+  transform:translateY(-3px);
+  box-shadow:0 6px 20px rgba(255,235,179,0.5);
+}
+.action[disabled] {
+  background:#6b7280;
+  cursor:not-allowed;
+  opacity:0.6;
+}
+
+/* Cart, Inventory, Change display */
+.change pre, .inventory pre, #selectedInfo, #cartList {
+  white-space:pre-wrap;
+  font-family:inherit;
+  font-size:14px;
+  margin:0;
+  opacity:0.9;
+  min-height:22px;
+}
+
+/* Footer */
+footer {
+  padding:12px 20px;
+  background: rgba(0,0,0,0.25);
+  border-top:1px solid rgba(255,255,255,0.1);
+  text-align:center;
+  font-size:13px;
+  opacity:0.85;
+  color:#fff;
+}
+
+/* Fade-in animation */
+@keyframes fadeIn {
+  0% {opacity:0; transform:translateY(15px);}
+  100% {opacity:1; transform:translateY(0);}
+}
+</style>
+
+<main>
+<div class="category-list glass" id="categoryList"><h3>Categories</h3></div>
+<div class="products glass" id="products"><h3>Items</h3></div>
+
+<aside class="controls">
+<div class="money-input glass">
+<h3>Insert Money / Pay</h3>
+<div class="money-buttons" id="moneyButtons"></div>
+<button id="payCardBtn" class="action buy">💳 Pay Total</button>
+<button id="returnBtn" class="action return" disabled>💰 Return Cash</button>
+</div>
+
+<div class="selected glass">
+<h3>Selected / Options</h3>
+<div id="selectedInfo">None</div>
+<button id="addCartBtn" class="action buy" disabled>🛒 Add to Cart</button>
+<button id="cancelBtn" class="action cancel">❌ Clear Selection</button>
+<button id="backCategoryBtn" class="action return">🔙 Back</button>
+</div>
+
+<div class="cart glass">
+<h3>Cart Total: <span id="cartTotal">NT$0</span></h3>
+<div id="cartList">Empty</div>
+</div>
+
+<div class="change glass">
+<h3>Change / Coin Return</h3>
+<div id="changeOut">—</div>
+</div>
+
+<div class="inventory glass">
+<h3>Inventory</h3>
+<div id="inventoryList">—</div>
+</div>
+</main>
+
+<footer><small>💵 Denominations: NT$1000,500,200,100,50,10,5,1</small></footer>
+</div>
+<style>
+/* Body & Background */
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: url('https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?auto=format&fit=crop&w=1470&q=80') no-repeat center center/cover;
+  font-family: 'Poppins', sans-serif;
+  overflow: hidden;
+  color: #fff;
+}
+
+/* Cursor Sparkle */
+#cursor {
+  position: fixed;
+  font-size: 32px;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  z-index: 9999;
+  transition: transform 0.1s ease;
+}
+
+/* Particle Effect */
+.particle {
+  position: absolute;
+  font-size: 18px;
+  pointer-events: none;
+  opacity: 0.8;
+  animation: floatUp 0.9s forwards;
+}
+@keyframes floatUp {
+  0% {opacity:1; transform:translateY(0) scale(1);}
+  100% {opacity:0; transform:translateY(-25px) scale(0.5);}
+}
+
+/* Vending App Container */
+.vending-app {
+  width: 100%;
+  max-width: 1100px;
+  backdrop-filter: blur(25px);
+  background: rgba(0,0,0,0.35);
+  border-radius: 20px;
+  box-shadow: 0 15px 50px rgba(0,0,0,0.6);
+  overflow: hidden;
+  animation: fadeIn 1s ease;
+}
+
+/* Header */
+header {
+  padding: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: rgba(0,0,0,0.4);
+  border-bottom: 1px solid rgba(255,255,255,0.1);
+}
+header h1 {
+  margin: 0;
+  font-size: 36px;
+  font-weight: 800;
+  color: #ffd54f;
+  text-shadow: 0 0 12px #ffd54f, 0 0 24px #ff6f00;
+}
+
+/* Display */
+.display {
+  text-align: right;
+}
+.balance {
+  font-size: 20px;
+  font-weight: 700;
+  color: #ffd54f;
+  text-shadow:0 0 6px #ffb300;
+}
+.message {
+  font-size: 15px;
+  opacity: 0.9;
+  text-shadow:0 0 6px #000;
+}
+
+/* Main */
+main {
+  display: flex;
+  gap: 24px;
+  padding: 24px;
+  flex-wrap: wrap;
+}
+
+/* Category & Product List */
+.category-list, .products {
+  flex: 1;
+  min-width: 220px;
+}
+.category-list h3, .products h3 {
+  color: #fff;
+  text-shadow: 0 0 8px #ffd54f;
+  text-align: center;
+  margin-bottom: 14px;
+}
+.products {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px,1fr));
+  gap: 18px;
+}
+
+/* Product Cards */
+.product {
+  background: rgba(255,255,255,0.08);
+  backdrop-filter: blur(18px);
+  padding: 18px;
+  border-radius: 18px;
+  text-align: center;
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+  cursor: pointer;
+  border: 1px solid rgba(255,255,255,0.15);
+  color: #fff;
+  position: relative;
+}
+.product h4 { margin: 6px 0; font-size: 16px; font-weight: 600;}
+.product p { margin: 0; font-size: 14px; opacity:0.85; }
+.product div { font-size: 50px; margin-bottom: 10px; }
+.product:hover:not(.disabled) {
+  transform: translateY(-6px) scale(1.06);
+  box-shadow: 0 12px 28px rgba(255,213,79,0.7);
+  border-color: #ffd54f;
+}
+.product.disabled {
+  opacity:0.5;
+  cursor:not-allowed;
+  border-color:#ff4444;
+}
+
+/* Controls */
+.controls {
+  width: 350px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* Glass Panels */
+.glass {
+  background: rgba(255,255,255,0.08);
+  border: 1px solid rgba(255,255,255,0.15);
+  backdrop-filter: blur(20px);
+  padding: 18px;
+  border-radius: 18px;
+  box-shadow: 0 6px 18px rgba(0,0,0,0.25);
+}
+.glass h3 {
+  color:#ffd54f;
+  text-shadow:0 0 8px #ffb300;
+  margin-top:0;
+}
+
+/* Money Buttons */
+.money-buttons button {
+  padding: 12px 16px;
+  border: none;
+  border-radius: 12px;
+  font-weight:700;
+  background: linear-gradient(135deg,#ffb300,#ffd54f);
+  color:#000;
+  cursor:pointer;
+  transition: 0.3s;
+}
+.money-buttons button:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 6px 22px rgba(255,213,79,0.6);
+}
+
+/* Action Buttons */
+.action {
+  width:100%;
+  padding:14px;
+  border-radius:14px;
+  font-weight:700;
+  font-size:15px;
+  border:none;
+  cursor:pointer;
+  transition: 0.3s;
+}
+.action.buy { background: linear-gradient(45deg,#ffd54f,#ffb300); color:#000;}
+.action.return { background: linear-gradient(45deg,#ffa000,#ff6f00); color:#000;}
+.action.cancel { background: linear-gradient(45deg,#ef5350,#c62828); color:#fff;}
+.action:hover:not([disabled]) {
+  transform: translateY(-3px);
+  box-shadow: 0 6px 20px rgba(255,213,79,0.5);
+}
+.action[disabled] { background:#6b7280; cursor:not-allowed; opacity:0.6; }
+
+/* Cart / Inventory / Change Display */
+.change pre, .inventory pre, #selectedInfo, #cartList {
+  white-space: pre-wrap;
+  font-family:inherit;
+  font-size:14px;
+  margin:0;
+  opacity:0.9;
+  min-height:22px;
+}
+
+/* Footer */
+footer {
+  padding:14px 20px;
+  background: rgba(0,0,0,0.35);
+  border-top: 1px solid rgba(255,255,255,0.1);
+  text-align:center;
+  font-size:14px;
+  opacity:0.9;
+  color:#fff;
+}
+
+/* Fade-in Animation */
+@keyframes fadeIn {
+  0% { opacity:0; transform:translateY(20px);}
+  100% { opacity:1; transform:translateY(0);}
+}
+</style>
+
+<script>
+// Cursor
+const cursor=document.getElementById('cursor');
+document.addEventListener('mousemove',e=>{cursor.style.left=e.clientX+'px'; cursor.style.top=e.clientY+'px'; createParticle(e.clientX,e.clientY);});
+function createParticle(x,y){const emojis=["✨","💫"]; const p=document.createElement('div'); p.className='particle'; p.textContent=emojis[Math.floor(Math.random()*emojis.length)]; document.body.appendChild(p); p.style.left=x+'px'; p.style.top=y+'px'; setTimeout(()=>p.remove(),800);}
+
+// --- Vending Machine Logic ---
+
+// Money denominations
+const DENOMS=[1000,500,200,100,50,10,5,1];
+let balance=0, selectedProduct=null, cart=[], currentCategory=null, currentSubCategory=null;
+
+// Elements
+const balanceEl=document.getElementById('balance'), messageEl=document.getElementById('message'),
+moneyButtonsEl=document.getElementById('moneyButtons'), returnBtn=document.getElementById('returnBtn'),
+payCardBtn=document.getElementById('payCardBtn'), selectedInfoEl=document.getElementById('selectedInfo'),
+addCartBtn=document.getElementById('addCartBtn'), cancelBtn=document.getElementById('cancelBtn'),
+backCategoryBtn=document.getElementById('backCategoryBtn'), changeOutEl=document.getElementById('changeOut'),
+inventoryListEl=document.getElementById('inventoryList'), categoryListEl=document.getElementById('categoryList'),
+productsEl=document.getElementById('products'), cartListEl=document.getElementById('cartList'),
+cartTotalEl = document.getElementById('cartTotal');
+
+
+
+  const CATEGORIES = [
+  {name:"Drinks", emoji:"🥤", subs:[
+      {name:"Coffee", items:[
+        {name:"CafeBlanka Espresso",price:70,emoji:"☕", code:"C01"},
+        {name:"CafeBlanka Cappuccino",price:90,emoji:"☕", code:"C02"},
+        {name:"CafeBlanka Latte",price:100,emoji:"☕", code:"C03"},
+        {name:"CafeBlanka Mocha",price:110,emoji:"☕", code:"C04"},
+        {name:"CafeBlanka Flat White",price:95,emoji:"☕", code:"C05"},
+        {name:"CafeBlanka Caramel Macchiato",price:115,emoji:"☕", code:"C06"}
+      ]},
+      {name:"Soft Drinks", items:[
+        {name:"Coca-Cola",price:40,emoji:"🥤", code:"SD1"},
+        {name:"Pepsi",price:40,emoji:"🥤", code:"SD2"},
+        {name:"Sprite",price:35,emoji:"🥤", code:"SD3"},
+        {name:"Fanta",price:35,emoji:"🥤", code:"SD4"},
+        {name:"Mountain Dew",price:45,emoji:"🥤", code:"SD5"},
+        {name:"Royal Tru-Orange",price:45,emoji:"🥤", code:"SD6"}
+      ]},
+      {name:"Milk Tea", items:[
+        {name:"Classic Black Milk Tea",price:60,emoji:"🧋", code:"MT1"},
+        {name:"Taro Milk Tea",price:65,emoji:"🧋", code:"MT2"},
+        {name:"Matcha Milk Tea",price:70,emoji:"🧋", code:"MT3"},
+        {name:"Oolong Milk Tea",price:65,emoji:"🧋", code:"MT4"},
+        {name:"Brown Sugar Boba Milk Tea",price:75,emoji:"🧋", code:"MT5"},
+        {name:"Wintermelon Milk Tea",price:70,emoji:"🧋", code:"MT6"}
+      ]},
+      {name:"Milkshake", items:[
+        {name:"Chocolate Milkshake",price:70,emoji:"🥤", code:"MS1"},
+        {name:"Strawberry Milkshake",price:70,emoji:"🥤", code:"MS2"},
+        {name:"Vanilla Milkshake",price:65,emoji:"🥤", code:"MS3"},
+        {name:"Oreo Milkshake",price:75,emoji:"🥤", code:"MS4"},
+        {name:"Peanut Butter Milkshake",price:80,emoji:"🥤", code:"MS5"},
+        {name:"Mango Milkshake",price:75,emoji:"🥤", code:"MS6"}
+      ]}
+  ]},
+  {name:"Desserts", emoji:"🍰", items:[
+      {name:"Cheesecake",price:80,emoji:"🍰", code:"D01"},
+      {name:"Brownie",price:60,emoji:"🧁", code:"D02"},
+      {name:"Ice Cream",price:50,emoji:"🍨", code:"D03"},
+      {name:"Chocolate Pudding",price:55,emoji:"🍮", code:"D04"},
+      {name:"Fruit Tart",price:65,emoji:"🥧", code:"D05"},
+      {name:"Leche Flan",price:70,emoji:"🍮", code:"D06"}
+  ]},
+  {name:"Light Meals / Snacks", emoji:"🍪", items:[
+      {name:"Biscuits",price:30,emoji:"🍪", code:"L01"},
+      {name:"Water",price:20,emoji:"💧", code:"L02"},
+      {name:"Soft Drink",price:25,emoji:"🥤", code:"L03"},
+      {name:"Chips",price:35,emoji:"🍟", code:"L04"},
+      {name:"French Fries",price:45,emoji:"🍟", code:"L05"},
+      {name:"Garlic Bread",price:50,emoji:"🍞", code:"L06"}
+  ]},
+  {name:"Heavy Meals / Family Menu", emoji:"🍗", items:[
+      {name:"Family Chicken",price:500,emoji:"🍗", code:"H01"},
+      {name:"Jolly Spaghetti",price:120,emoji:"🍝", code:"H02"},
+      {name:"Burger Steak",price:130,emoji:"🍔", code:"H03"},
+      {name:"Yumburger",price:100,emoji:"🍔", code:"H04"},
+      {name:"Palabok Fiesta",price:140,emoji:"🍜", code:"H05"},
+      {name:"Jolly Hotdog",price:85,emoji:"🌭", code:"H06"}
+  ]}
+];
+
+
+
+// Initial Inventory (Product Code: Stock) - Assuming a stock of 5 for each item for simulation
+const INVENTORY = {};https://www.onlinegdb.com/#tab-stdin
+CATEGORIES.forEach(cat => {
+    if (cat.subs) {
+        cat.subs.forEach(sub => sub.items.forEach(item => INVENTORY[item.code] = 5));
+    } else {
+        cat.items.forEach(item => INVENTORY[item.code] = 5);
+    }
+});
+
+
+// Functions
+
+function updateDisplay() {
+    balanceEl.textContent = `NT$${balance.toFixed(0)}`;
+    
+    const cartTotal = calculateTotal();
+    cartTotalEl.textContent = `NT$${cartTotal}`;
+
+    // Enable/Disable Pay/Return
+    payCardBtn.disabled = cartTotal === 0 || (cartTotal > balance && cartTotal !== 0); // Disable if cart is empty or insufficient cash
+    if (cartTotal > 0 && cartTotal <= balance) {
+        payCardBtn.textContent = '✅ Pay Cash';
+    } else if (cartTotal > 0) {
+        payCardBtn.textContent = `💳 Pay Card (NT$${cartTotal})`;
+    } else {
+        payCardBtn.textContent = '💳 Pay Total';
+    }
+
+    returnBtn.disabled = balance === 0;
+
+    // Update message based on state
+    if (cartTotal > 0 && cartTotal > balance) {
+        messageEl.textContent = `Need NT$${(cartTotal - balance)} more or pay by card.`;
+    } else if (cartTotal > 0) {
+        messageEl.textContent = `Ready to buy NT$${cartTotal}. Pay with cash or card.`;
+    } else if (balance > 0) {
+        messageEl.textContent = `Cash in: NT$${balance}. Select items or return cash.`;
+    } else {
+        messageEl.textContent = "Select a category 🍴";
+    }
+
+    // Update product selection button
+    addCartBtn.disabled = !selectedProduct;
+    selectedInfoEl.textContent = selectedProduct ? `${selectedProduct.name} - NT$${selectedProduct.price}` : 'None';
+    
+    // Back button visibility logic
+    if (currentSubCategory) {
+        backCategoryBtn.style.display = 'block';
+        backCategoryBtn.textContent = `🔙 Back to ${currentCategory.name}`;
+    } else if (currentCategory && !currentCategory.subs) { // Direct products, show back to main
+        backCategoryBtn.style.display = 'block';
+        backCategoryBtn.textContent = '🔙 Back to Categories';
+    } else if (currentCategory && currentCategory.subs) { // Subcategories, show back to main
+        backCategoryBtn.style.display = 'block';
+        backCategoryBtn.textContent = '🔙 Back to Categories';
+    } else {
+        backCategoryBtn.style.display = 'none';
+    }
+
+    renderCart();
+}
+
+function renderMoneyButtons() {
+    moneyButtonsEl.innerHTML = DENOMS.map(d => 
+        `<button onclick="insertMoney(${d})">NT$${d}</button>`
+    ).join('');
+}
+
+function insertMoney(amount) {
+    balance += amount;
+    changeOutEl.textContent = `Inserted NT$${amount}`;
+    updateDisplay();
+}
+
+function calculateTotal() {
+    return cart.reduce((total, item) => total + item.price, 0);
+}
+
+function renderCart() {
+    if (cart.length === 0) {
+        cartListEl.textContent = 'Empty';
+        return;
+    }
+    
+    const cartMap = cart.reduce((map, item) => {
+        if (!map[item.name]) {
+            map[item.name] = { ...item, count: 0 };
+        }
+        map[item.name].count++;
+        return map;
+    }, {});
+    
+    cartListEl.innerHTML = Object.values(cartMap).map(item => 
+        `<p>${item.count}x ${item.name} (NT$${item.price * item.count})</p>`
+    ).join('');
+}
+
+// --- Navigation & Selection Functions ---
+
+function renderCategories() {
+    currentCategory = null;
+    currentSubCategory = null;
+    productsEl.innerHTML = '<h3>Items</h3><p style="text-align:center; opacity:0.7;">Select a Category</p>';
+    categoryListEl.innerHTML = '<h3>Categories</h3>';
+
+    CATEGORIES.forEach(cat => {
+        const div = document.createElement('div');
+        div.className = 'product';
+        div.innerHTML = `<div>${cat.emoji}</div><h4>${cat.name}</h4>`;
+        div.addEventListener('click', () => showCategory(cat));
+        categoryListEl.appendChild(div);
+    });
+    updateDisplay();
+}
+
+function showCategory(cat) {
+    currentCategory = cat;
+    currentSubCategory = null;
+    selectedProduct = null;
+    categoryListEl.innerHTML = `<h3>${cat.name}</h3>`;
+    categoryListEl.style.minWidth = '200px'; // Reset/Ensure min-width
+    
+    if (cat.subs) {
+        productsEl.innerHTML = '<h3>Sub-Categories</h3>';
+        productsEl.style.minWidth = '200px';
+        productsEl.style.gridTemplateColumns = 'repeat(auto-fit, minmax(150px, 1fr))';
+        
+        cat.subs.forEach(sub => {
+            const div = document.createElement('div');
+            div.className = 'product';
+            div.innerHTML = `<div>${sub.items[0].emoji}</div><h4>${sub.name}</h4>`;
+            div.addEventListener('click', () => showSubCategory(sub));
+            productsEl.appendChild(div);
+        });
+    } else {
+        showProducts(cat.items);
+    }
+    updateDisplay();
+}
+
+function showSubCategory(sub) {
+    currentSubCategory = sub;
+    selectedProduct = null;
+    categoryListEl.innerHTML = `<h3>${currentCategory.name}</h3><p style="text-align:center; opacity:0.7;">${sub.name}</p>`;
+    showProducts(sub.items);
+    updateDisplay();
+}
+
+function backToCategory() {
+    if (currentSubCategory) {
+        showCategory(currentCategory); // Back from subcategory to main category view
+    } else if (currentCategory) {
+        renderCategories(); // Back from category/product list to main categories view
+    }
+}
+
+function showProducts(items) {
+    productsEl.innerHTML = '<h3>Items</h3>';
+    productsEl.style.gridTemplateColumns = 'repeat(2, 1fr)';
+
+    items.forEach(p => {
+        const stock = INVENTORY[p.code] || 0;
+        const isDisabled = stock === 0;
+        
+        const div = document.createElement('div');
+        div.className = `product ${isDisabled ? 'disabled' : ''}`;
+        div.innerHTML = `<div>${p.emoji}</div><h4>${p.name}</h4><p>NT$${p.price} | Stock: ${stock}</p>`;
+        
+        if (!isDisabled) {
+            div.addEventListener('click', () => selectProduct(p));
+        }
+        
+        productsEl.appendChild(div);
+    });
+}
+
+function selectProduct(product) {
+    selectedProduct = product;
+    updateDisplay();
+}
+
+function clearSelection() {
+    selectedProduct = null;
+    updateDisplay();
+}
+
+function addToCart() {
+    if (selectedProduct) {
+        const stock = INVENTORY[selectedProduct.code] || 0;
+        if (stock > 0) {
+            cart.push(selectedProduct);
+            INVENTORY[selectedProduct.code]--; // Decrement inventory immediately (optional, could be on purchase)
+            messageEl.textContent = `${selectedProduct.name} added to cart!`;
+            selectedProduct = null; // Clear selection after adding
+            
+            // Re-render product list to show new stock
+            if (currentSubCategory) {
+                showProducts(currentSubCategory.items);
+            } else if (currentCategory && !currentCategory.subs) {
+                showProducts(currentCategory.items);
+            }
+            
+            updateDisplay();
+            renderInventory();
+        } else {
+            messageEl.textContent = `❌ ${selectedProduct.name} is out of stock!`;
+            selectedProduct = null;
+            updateDisplay();
+        }
+    }
+}
+
+function renderInventory() {
+    let invHtml = '';
+    const sortedCodes = Object.keys(INVENTORY).sort();
+    
+    sortedCodes.forEach(code => {
+        invHtml += `${code}: ${INVENTORY[code]}\n`;
+    });
+    
+    inventoryListEl.innerHTML = `<pre>${invHtml}</pre>`;
+}
+
+// --- Transaction Functions ---
+
+function buyItems(isCardPayment = false) {
+    const total = calculateTotal();
+    if (total === 0) {
+        messageEl.textContent = '❌ Cart is empty.';
+        return;
+    }
+
+    if (!isCardPayment && balance < total) {
+        messageEl.textContent = `❌ Insufficient funds! Need NT$${(total - balance)} more.`;
+        return;
+    }
+    
+    let change = 0;
+    if (!isCardPayment) {
+        change = balance - total;
+        balance = 0; // Cash is used up
+    } else {
+        messageEl.textContent = `✅ Card payment of NT$${total} successful!`;
+    }
+
+    // Process purchase
+    let purchaseSummary = `Dispensing ${cart.length} item(s):\n`;
+    const dispensedItems = cart.map(item => item.name).join(', ');
+    
+    purchaseSummary += dispensedItems;
+
+    // Reset state
+    cart = [];
+    selectedProduct = null;
+    changeOutEl.textContent = `Dispensed: ${purchaseSummary}`;
+    if (!isCardPayment && change > 0) {
+        changeOutEl.textContent += `\nChange: NT$${change}`;
+    }
+
+    // Re-render all product lists to reflect new stock
+    renderCategories();
+    renderInventory();
+    updateDisplay();
+}
+
+function returnCash() {
+    if (balance > 0) {
+        changeOutEl.textContent = `Returned NT$${balance} cash.`;
+        balance = 0;
+        messageEl.textContent = "Cash returned. Have a nice day! 👋";
+        updateDisplay();
+    } else {
+        messageEl.textContent = '❌ No cash to return.';
+    }
+}
+
+// --- Event Listeners ---
+payCardBtn.addEventListener('click', () => {
+    const total = calculateTotal();
+    if (total > 0 && total <= balance) {
+        buyItems(false); // Pay with inserted cash
+    } else if (total > 0) {
+        buyItems(true); // Pay with card (for insufficient cash or convenience)
+    }
+});
+
+returnBtn.addEventListener('click', returnCash);
+addCartBtn.addEventListener('click', addToCart);
+cancelBtn.addEventListener('click', clearSelection);
+backCategoryBtn.addEventListener('click', backToCategory);
+
+
+// --- Initialization ---
+
+document.addEventListener('DOMContentLoaded', () => {
+    renderMoneyButtons();
+    renderCategories(); // Start with main categories view
+    renderInventory();
+    updateDisplay();
+});
+</script>
+
+</body>
+</html>
